@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Should I Be Trading?</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #0a0a0f;
+    color: #e0e0e0;
+    min-height: 100vh;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: center;
+    padding: 10px 20px;
+    background: #111118;
+    border-bottom: 1px solid #1e1e2e;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .header-tab {
+    padding: 6px 16px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .header-tab.active { background: #5b21b6; color: #fff; }
+  .header-tab:not(.active) { background: #1a1a2e; color: #888; }
+  .header-title {
+    font-size: 14px; font-weight: 700; color: #fff;
+    margin-left: 8px; text-transform: uppercase; letter-spacing: 1px;
+  }
+  .header-right {
+    margin-left: auto; display: flex; gap: 10px; align-items: center;
+  }
+  .header-date { font-size: 12px; color: #666; }
+  .header-status { font-size: 11px; padding: 3px 8px; border-radius: 4px; }
+  .status-loading { background: rgba(234,179,8,0.15); color: #eab308; }
+  .status-live { background: rgba(34,197,94,0.15); color: #22c55e; }
+  .status-error { background: rgba(239,68,68,0.15); color: #ef4444; }
+  .status-cached { background: rgba(96,165,250,0.15); color: #60a5fa; }
+
+  /* Main */
+  .main {
+    display: grid; grid-template-columns: 1fr; gap: 16px;
+    padding: 20px; max-width: 1400px; margin: 0 auto;
+  }
+
+  /* Loading overlay */
+  .loading-overlay {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(10,10,15,0.9); display: flex; align-items: center;
+    justify-content: center; z-index: 1000; flex-direction: column; gap: 16px;
+  }
+  .loading-overlay.hidden { display: none; }
+  .spinner {
+    width: 48px; height: 48px; border: 4px solid #1e1e2e;
+    border-top-color: #5b21b6; border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-size: 14px; color: #888; }
+
+  /* Score Hero */
+  .score-hero {
+    display: flex; align-items: center; justify-content: center;
+    gap: 60px; padding: 30px 20px; background: #111118;
+    border-radius: 12px; border: 1px solid #1e1e2e;
+  }
+  .score-circle-bg {
+    width: 180px; height: 180px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.5s ease;
+  }
+  .score-circle-inner {
+    width: 150px; height: 150px; border-radius: 50%; background: #111118;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .score-label { font-size: 36px; font-weight: 800; letter-spacing: 2px; }
+  .score-number { font-size: 48px; font-weight: 800; color: #fff; line-height: 1; }
+  .score-subtitle {
+    font-size: 12px; color: #666; margin-top: 4px;
+    text-transform: uppercase; letter-spacing: 1px;
+  }
+
+  /* Pillar Bars */
+  .pillar-scores { display: flex; flex-direction: column; gap: 12px; }
+  .pillar-row { display: flex; align-items: center; gap: 12px; }
+  .pillar-name {
+    width: 110px; font-size: 12px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.5px; color: #999;
+  }
+  .pillar-bar-wrap {
+    flex: 1; height: 24px; background: #1a1a2e;
+    border-radius: 6px; overflow: hidden; min-width: 200px;
+  }
+  .pillar-bar {
+    height: 100%; border-radius: 6px; transition: width 1s ease;
+  }
+  .pillar-value { width: 40px; text-align: right; font-size: 16px; font-weight: 700; }
+
+  /* Metric Cards */
+  .metrics-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .metric-card {
+    background: #111118; border: 1px solid #1e1e2e;
+    border-radius: 10px; padding: 16px; text-align: center;
+  }
+  .metric-card-label {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px;
+    color: #666; margin-bottom: 8px; font-weight: 600;
+  }
+  .metric-card-value { font-size: 28px; font-weight: 800; line-height: 1; }
+  .metric-card-sub { font-size: 11px; color: #666; margin-top: 6px; }
+  .metric-card-change { font-size: 12px; margin-top: 4px; font-weight: 600; }
+  .up { color: #22c55e; }
+  .down { color: #ef4444; }
+  .neutral { color: #eab308; }
+
+  /* Scale */
+  .scale-section {
+    background: #111118; border: 1px solid #1e1e2e;
+    border-radius: 10px; padding: 16px;
+  }
+  .scale-bar {
+    height: 12px; border-radius: 6px;
+    background: linear-gradient(to right, #ef4444, #f97316, #eab308, #84cc16, #22c55e);
+    position: relative; margin: 20px 0 10px;
+  }
+  .scale-marker {
+    position: absolute; top: -8px; width: 4px; height: 28px;
+    background: #fff; border-radius: 2px; transform: translateX(-50%);
+    transition: left 0.5s ease;
+  }
+  .scale-labels {
+    display: flex; justify-content: space-between; font-size: 11px;
+    color: #666; text-transform: uppercase; letter-spacing: 0.5px;
+  }
+
+  /* Heatmap */
+  .heatmap-section {
+    background: #111118; border: 1px solid #1e1e2e;
+    border-radius: 10px; padding: 16px;
+  }
+  .heatmap-title {
+    font-size: 13px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 1px; color: #ccc; margin-bottom: 12px;
+  }
+  .heatmap-bar {
+    display: flex; height: 36px; border-radius: 6px;
+    overflow: hidden; margin-bottom: 10px;
+  }
+  .heatmap-segment {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 700; color: #fff; letter-spacing: 0.5px;
+    transition: width 0.5s ease;
+  }
+  .heatmap-legend { display: flex; gap: 16px; font-size: 11px; color: #666; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 3px; }
+
+  /* Detail Panels */
+  .details-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px;
+  }
+  .detail-panel {
+    background: #111118; border: 1px solid #1e1e2e;
+    border-radius: 10px; padding: 16px;
+  }
+  .detail-panel-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid #1e1e2e;
+  }
+  .detail-panel-title {
+    font-size: 13px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 1px; color: #ccc;
+  }
+  .detail-panel-score { font-size: 18px; font-weight: 800; }
+  .indicator-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 0; border-bottom: 1px solid #0d0d15;
+  }
+  .indicator-row:last-child { border-bottom: none; }
+  .indicator-name { font-size: 12px; color: #999; flex: 1; }
+  .indicator-value { font-size: 13px; font-weight: 600; width: 80px; text-align: right; }
+  .indicator-signal {
+    width: 70px; text-align: center; font-size: 11px; font-weight: 700;
+    padding: 3px 8px; border-radius: 4px; text-transform: uppercase; margin-left: 10px;
+  }
+  .signal-bullish { background: rgba(34,197,94,0.15); color: #22c55e; }
+  .signal-bearish { background: rgba(239,68,68,0.15); color: #ef4444; }
+  .signal-neutral { background: rgba(234,179,8,0.15); color: #eab308; }
+
+  /* Bottom grid */
+  .bottom-grid { display: grid; grid-template-columns: 300px 1fr; gap: 16px; }
+  .watchlist, .takeaways {
+    background: #111118; border: 1px solid #1e1e2e;
+    border-radius: 10px; padding: 16px;
+  }
+  .watchlist-title, .takeaways h3 {
+    font-size: 13px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 1px; color: #ccc; margin-bottom: 12px;
+  }
+  .watchlist-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 0; border-bottom: 1px solid #0d0d15;
+  }
+  .watchlist-row:last-child { border-bottom: none; }
+  .watchlist-ticker { font-weight: 700; font-size: 13px; color: #fff; width: 50px; }
+  .watchlist-name { font-size: 11px; color: #666; flex: 1; margin-left: 8px; }
+  .watchlist-price { font-size: 13px; font-weight: 600; width: 70px; text-align: right; }
+  .watchlist-change { font-size: 12px; font-weight: 600; width: 70px; text-align: right; }
+  .takeaway-item {
+    display: flex; align-items: flex-start; gap: 8px;
+    padding: 6px 0; font-size: 13px; color: #bbb;
+  }
+  .takeaway-bullet {
+    width: 6px; height: 6px; border-radius: 50%; margin-top: 5px; flex-shrink: 0;
+  }
+
+  @media (max-width: 900px) {
+    .metrics-row { grid-template-columns: repeat(3, 1fr); }
+    .bottom-grid { grid-template-columns: 1fr; }
+    .score-hero { flex-direction: column; gap: 20px; }
+    .details-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Loading Overlay -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner"></div>
+  <div class="loading-text" id="loadingText">Fetching market data...</div>
+</div>
+
+<!-- Header -->
+<div class="header">
+  <div class="header-tab active">SINGLE</div>
+  <div class="header-tab">BE TRADEIN?</div>
+  <div class="header-title">Should I Be Trading?</div>
+  <div class="header-right">
+    <div class="header-tab" id="refreshBtn" onclick="forceRefresh()" style="cursor:pointer;background:#1a1a2e;color:#60a5fa;font-size:11px;">&#8635; Refresh</div>
+    <div class="header-status status-loading" id="statusBadge">Loading...</div>
+    <div class="header-date" id="current-date"></div>
+  </div>
+</div>
+
+<!-- Main Content -->
+<div class="main">
+  <div class="score-hero">
+    <div style="text-align:center;">
+      <div class="score-circle-bg" id="scoreCircle">
+        <div class="score-circle-inner">
+          <div class="score-label" id="scoreLabel">---</div>
+          <div class="score-number" id="scoreNumber">--</div>
+        </div>
+      </div>
+      <div class="score-subtitle" style="margin-top:12px;">Composite Score</div>
+    </div>
+    <div class="pillar-scores" id="pillarBars"></div>
+  </div>
+
+  <div class="metrics-row" id="metricCards" style="grid-template-columns: repeat(6, 1fr);"></div>
+
+  <div class="scale-section">
+    <div class="scale-labels">
+      <span>0 - Stay Out</span><span>25 - Small Size</span><span>50 - Normal</span>
+      <span>75 - Lean In</span><span>100 - Full Send</span>
+    </div>
+    <div class="scale-bar">
+      <div class="scale-marker" id="scaleMarker" style="left:50%;"></div>
+    </div>
+    <div class="scale-labels">
+      <span style="color:#ef4444;">Bearish</span><span></span>
+      <span style="color:#eab308;">Neutral</span><span></span>
+      <span style="color:#22c55e;">Bullish</span>
+    </div>
+  </div>
+
+  <div class="heatmap-section">
+    <div class="heatmap-title">Sector Performance Heatmap</div>
+    <div class="heatmap-bar" id="heatmapBar"></div>
+    <div class="heatmap-legend" id="heatmapLegend"></div>
+  </div>
+
+  <div class="details-grid" id="detailPanels"></div>
+
+  <div class="bottom-grid">
+    <div class="watchlist">
+      <div class="watchlist-title">Watchlist</div>
+      <div id="watchlist"></div>
+    </div>
+    <div class="takeaways">
+      <h3>Key Takeaways</h3>
+      <div id="takeaways"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// CONFIG
+// ============================================================
+const CORS_PROXY = 'https://corsproxy.io/?url=';
+const CACHE_KEY = 'shouldIBeTrading_cache';
+const CACHE_DURATION_MS = 4 * 60 * 60 * 1000; // 4 hours
+
+const SECTOR_ETFS = [
+  { ticker: 'XLK', name: 'Technology' },
+  { ticker: 'XLF', name: 'Financials' },
+  { ticker: 'XLE', name: 'Energy' },
+  { ticker: 'XLV', name: 'Healthcare' },
+  { ticker: 'XLC', name: 'Communication' },
+  { ticker: 'XLI', name: 'Industrials' },
+  { ticker: 'XLY', name: 'Consumer Disc.' },
+  { ticker: 'XLP', name: 'Consumer Staples' },
+  { ticker: 'XLRE', name: 'Real Estate' },
+  { ticker: 'XLU', name: 'Utilities' },
+  { ticker: 'XLB', name: 'Materials' },
+];
+
+const WATCHLIST_TICKERS = [
+  { ticker: 'SPY', name: 'S&P 500 ETF' },
+  { ticker: 'QQQ', name: 'Nasdaq 100 ETF' },
+  { ticker: 'IWM', name: 'Russell 2000 ETF' },
+  { ticker: 'DIA', name: 'Dow Jones ETF' },
+  { ticker: 'TLT', name: '20+ Year Treasury' },
+  { ticker: 'GLD', name: 'Gold ETF' },
+  { ticker: 'USO', name: 'Oil Fund' },
+];
+
+// ============================================================
+// DATA FETCHING
+// ============================================================
+async function fetchYahooQuote(symbol) {
+  const url = `${CORS_PROXY}${encodeURIComponent(`https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=1d&range=1y`)}`;
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`Failed to fetch ${symbol}: ${resp.status}`);
+  const data = await resp.json();
+  const result = data.chart.result[0];
+  const meta = result.meta;
+  const closes = result.indicators.quote[0].close.filter(c => c != null);
+  const timestamps = result.timestamp;
+  return { meta, closes, timestamps, symbol };
+}
+
+async function fetchAllData(updateStatus) {
+  const allTickers = [
+    '^GSPC', '^IXIC', '^RUT', '^VIX', '^TNX',
+    'DX-Y.NYB', 'GC=F', 'CL=F',
+    ...SECTOR_ETFS.map(s => s.ticker),
+    ...WATCHLIST_TICKERS.map(w => w.ticker),
+  ];
+  // Deduplicate
+  const unique = [...new Set(allTickers)];
+
+  updateStatus(`Fetching ${unique.length} tickers...`);
+
+  // Batch in groups of 5 to avoid rate limits
+  const results = {};
+  for (let i = 0; i < unique.length; i += 5) {
+    const batch = unique.slice(i, i + 5);
+    const promises = batch.map(t => fetchYahooQuote(t).catch(err => {
+      console.warn(`Failed ${t}:`, err);
+      return null;
+    }));
+    const batchResults = await Promise.all(promises);
+    batchResults.forEach((r, idx) => {
+      if (r) results[batch[idx]] = r;
+    });
+    updateStatus(`Fetched ${Math.min(i + 5, unique.length)}/${unique.length} tickers...`);
+  }
+  return results;
+}
+
+// ============================================================
+// CALCULATIONS
+// ============================================================
+function calcSMA(closes, period) {
+  if (closes.length < period) return null;
+  const slice = closes.slice(-period);
+  return slice.reduce((a, b) => a + b, 0) / period;
+}
+
+function calcRSI(closes, period = 14) {
+  if (closes.length < period + 1) return 50;
+  let gains = 0, losses = 0;
+  const recent = closes.slice(-(period + 1));
+  for (let i = 1; i < recent.length; i++) {
+    const diff = recent[i] - recent[i - 1];
+    if (diff > 0) gains += diff; else losses += Math.abs(diff);
+  }
+  if (losses === 0) return 100;
+  const rs = (gains / period) / (losses / period);
+  return 100 - (100 / (1 + rs));
+}
+
+function lastPrice(data) {
+  if (!data || !data.closes.length) return 0;
+  return data.closes[data.closes.length - 1];
+}
+
+function priceChange(data) {
+  if (!data || data.closes.length < 2) return 0;
+  const c = data.closes;
+  return ((c[c.length - 1] - c[c.length - 2]) / c[c.length - 2]) * 100;
+}
+
+function monthReturn(data) {
+  if (!data || data.closes.length < 22) return 0;
+  const c = data.closes;
+  return ((c[c.length - 1] - c[c.length - 22]) / c[c.length - 22]) * 100;
+}
+
+function isAboveSMA(data, period) {
+  if (!data) return false;
+  const sma = calcSMA(data.closes, period);
+  if (sma === null) return false;
+  return lastPrice(data) > sma;
+}
+
+// ============================================================
+// SCORING ENGINE — Graduated, continuous scoring
+// ============================================================
+
+// Clamp a value between 0 and 100
+function clamp(v) { return Math.max(0, Math.min(100, Math.round(v))); }
+
+// Linear interpolation: maps val from [lo, hi] to [scoreLo, scoreHi]
+function lerp(val, lo, hi, scoreLo, scoreHi) {
+  if (val <= lo) return scoreLo;
+  if (val >= hi) return scoreHi;
+  return scoreLo + (scoreHi - scoreLo) * ((val - lo) / (hi - lo));
+}
+
+// % distance of price from its SMA (positive = above)
+function pctFromSMA(data, period) {
+  if (!data) return 0;
+  const sma = calcSMA(data.closes, period);
+  if (!sma) return 0;
+  return ((lastPrice(data) - sma) / sma) * 100;
+}
+
+// Score a single distance-from-MA reading on a smooth curve
+// Being above the MA at all is bullish — curve is asymmetric:
+// -10% → 5, -3% → 30, 0% → 60, +3% → 78, +7% → 90, +12% → 98
+function scoreMACrossing(pctAbove) {
+  if (pctAbove >= 0) return clamp(lerp(pctAbove, 0, 12, 60, 98));
+  return clamp(lerp(pctAbove, -10, 0, 5, 60));
+}
+
+// Week-over-week return
+function weekReturn(data) {
+  if (!data || data.closes.length < 6) return 0;
+  const c = data.closes;
+  return ((c[c.length - 1] - c[c.length - 6]) / c[c.length - 6]) * 100;
+}
+
+// Calc EMA
+function calcEMA(closes, period) {
+  if (closes.length < period) return null;
+  const k = 2 / (period + 1);
+  let ema = closes.slice(0, period).reduce((a, b) => a + b, 0) / period;
+  for (let i = period; i < closes.length; i++) {
+    ema = closes[i] * k + ema * (1 - k);
+  }
+  return ema;
+}
+
+// VIX term structure proxy: compare VIX to its 3-month (63-day) SMA
+// In contango, short-term VIX < longer-term → VIX below its average
+function vixTermStructure(vixData) {
+  if (!vixData) return 'Unknown';
+  const sma63 = calcSMA(vixData.closes, 63);
+  if (!sma63) return 'Unknown';
+  return lastPrice(vixData) < sma63 ? 'Contango' : 'Backwardation';
+}
+
+function scoreVolatility(allData) {
+  const vixData = allData['^VIX'];
+  const vix = vixData ? lastPrice(vixData) : 20;
+
+  // Continuous VIX score: 10→98, 13→90, 16→80, 19→70, 22→55, 28→25, 35→5
+  const vixScore = clamp(lerp(vix, 10, 35, 98, 5));
+
+  // VIX relative to its own 50 DMA (below is bullish)
+  const vixPctFrom50 = vixData ? pctFromSMA(vixData, 50) : 0;
+  const vixTrendScore = clamp(lerp(vixPctFrom50, -30, 30, 92, 10));
+
+  // VIX term structure (contango = bullish)
+  const termStruct = vixTermStructure(vixData);
+  const termScore = termStruct === 'Contango' ? 85 : termStruct === 'Backwardation' ? 25 : 50;
+
+  // VIX daily change (falling VIX is bullish)
+  const vixDailyChg = vixData ? priceChange(vixData) : 0;
+  const vixChgScore = clamp(lerp(vixDailyChg, -10, 10, 90, 10));
+
+  // VIX weekly change
+  const vixWeekChg = vixData ? weekReturn(vixData) : 0;
+  const vixWeekScore = clamp(lerp(vixWeekChg, -20, 20, 90, 10));
+
+  // Put/Call proxy: VIX level relative to recent range (20-day)
+  const vix20High = vixData ? Math.max(...vixData.closes.slice(-20)) : vix;
+  const vix20Low = vixData ? Math.min(...vixData.closes.slice(-20)) : vix;
+  const vixRangePct = vix20High !== vix20Low ? (vix - vix20Low) / (vix20High - vix20Low) : 0.5;
+  const pcProxy = (1 - vixRangePct).toFixed(2); // lower in range = more bullish
+
+  // Weighted
+  const score = clamp(
+    vixScore * 0.40 + vixTrendScore * 0.20 + termScore * 0.15 +
+    vixChgScore * 0.10 + vixWeekScore * 0.15
+  );
+
+  const indicators = [
+    { name: 'VIX Level', value: vix.toFixed(2), signal: vix < 18 ? 'bullish' : vix < 23 ? 'neutral' : 'bearish' },
+    { name: 'VIX Term Structure', value: termStruct, signal: termStruct === 'Contango' ? 'bullish' : termStruct === 'Backwardation' ? 'bearish' : 'neutral' },
+    { name: 'VIX vs 50 DMA', value: (vixPctFrom50 >= 0 ? '+' : '') + vixPctFrom50.toFixed(1) + '%', signal: vixPctFrom50 < 0 ? 'bullish' : 'bearish' },
+    { name: 'Put/Call Proxy', value: pcProxy, signal: vixRangePct < 0.4 ? 'bullish' : vixRangePct < 0.6 ? 'neutral' : 'bearish' },
+    { name: 'VIX 20-Day Range', value: vix20Low.toFixed(1) + ' - ' + vix20High.toFixed(1), signal: vix < (vix20Low + vix20High) / 2 ? 'bullish' : 'bearish' },
+    { name: 'VIX Weekly Change', value: (vixWeekChg >= 0 ? '+' : '') + vixWeekChg.toFixed(2) + '%', signal: vixWeekChg < -3 ? 'bullish' : vixWeekChg < 3 ? 'neutral' : 'bearish' },
+    { name: 'VIX Daily Change', value: (vixDailyChg >= 0 ? '+' : '') + vixDailyChg.toFixed(2) + '%', signal: vixDailyChg < 0 ? 'bullish' : 'bearish' },
+  ];
+  return { score, indicators, vix };
+}
+
+function scoreTrend(allData) {
+  const checks = [
+    { label: 'SPX vs 50 DMA', sym: '^GSPC', period: 50, weight: 0.18 },
+    { label: 'SPX vs 200 DMA', sym: '^GSPC', period: 200, weight: 0.18 },
+    { label: 'NDX vs 50 DMA', sym: '^IXIC', period: 50, weight: 0.14 },
+    { label: 'NDX vs 200 DMA', sym: '^IXIC', period: 200, weight: 0.14 },
+    { label: 'RUT vs 50 DMA', sym: '^RUT', period: 50, weight: 0.12 },
+    { label: 'RUT vs 200 DMA', sym: '^RUT', period: 200, weight: 0.12 },
+  ];
+
+  let totalScore = 0;
+  const indicators = [];
+
+  checks.forEach(c => {
+    const data = allData[c.sym];
+    const pct = data ? pctFromSMA(data, c.period) : 0;
+    const price = data ? lastPrice(data) : 0;
+    const ma = data ? calcSMA(data.closes, c.period) : 0;
+    const s = scoreMACrossing(pct);
+    totalScore += s * c.weight;
+    const signal = pct > 1 ? 'bullish' : pct > -1 ? 'neutral' : 'bearish';
+    const maStr = ma ? ma.toLocaleString('en-US', {maximumFractionDigits: 0}) : '-';
+    indicators.push({ name: c.label, value: (pct >= 0 ? '+' : '') + pct.toFixed(2) + '% (' + maStr + ')', signal });
+  });
+
+  // SPX slope: is the 50 DMA rising? (compare current 50dma to 20 days ago 50dma)
+  const spx = allData['^GSPC'];
+  if (spx && spx.closes.length > 70) {
+    const current50 = calcSMA(spx.closes, 50);
+    const past50 = calcSMA(spx.closes.slice(0, -20), 50);
+    if (current50 && past50) {
+      const slopeChg = ((current50 - past50) / past50) * 100;
+      const slopeScore = clamp(lerp(slopeChg, -3, 3, 15, 90));
+      totalScore += slopeScore * 0.12;
+      indicators.push({
+        name: 'SPX 50 DMA Slope', value: (slopeChg >= 0 ? 'Rising +' : 'Falling ') + slopeChg.toFixed(2) + '%',
+        signal: slopeChg > 0.5 ? 'bullish' : slopeChg > -0.5 ? 'neutral' : 'bearish'
+      });
+    }
+  }
+
+  return { score: clamp(totalScore), indicators };
+}
+
+function scoreBreadth(allData) {
+  let totalPct50 = 0, totalPct200 = 0, count = 0;
+  let above50 = 0, above200 = 0, above20 = 0;
+  let advancing1d = 0, declining1d = 0;
+  let newHighs = 0, newLows = 0;
+
+  SECTOR_ETFS.forEach(s => {
+    const d = allData[s.ticker];
+    if (!d) return;
+    count++;
+    const p50 = pctFromSMA(d, 50);
+    const p200 = pctFromSMA(d, 200);
+    const p20 = pctFromSMA(d, 20);
+    totalPct50 += scoreMACrossing(p50);
+    totalPct200 += scoreMACrossing(p200);
+    if (p50 > 0) above50++;
+    if (p200 > 0) above200++;
+    if (p20 > 0) above20++;
+    // Daily advance/decline
+    const dc = priceChange(d);
+    if (dc > 0) advancing1d++; else declining1d++;
+    // 52-week high/low proxy (using available data range)
+    const closes = d.closes;
+    const high52 = Math.max(...closes);
+    const low52 = Math.min(...closes);
+    const price = lastPrice(d);
+    if (price >= high52 * 0.97) newHighs++; // within 3% of high
+    if (price <= low52 * 1.03) newLows++; // within 3% of low
+  });
+  if (count === 0) return { score: 50, indicators: [{ name: 'No data', value: '-', signal: 'neutral' }] };
+
+  const avg50 = totalPct50 / count;
+  const avg200 = totalPct200 / count;
+  const pct50 = Math.round((above50 / count) * 100);
+  const pct200 = Math.round((above200 / count) * 100);
+  const pct20 = Math.round((above20 / count) * 100);
+
+  // Advance/Decline ratio score
+  const adRatio = advancing1d / Math.max(1, advancing1d + declining1d);
+  const adScore = clamp(lerp(adRatio, 0.2, 0.8, 15, 90));
+
+  // New highs vs lows score
+  const netHiLo = newHighs - newLows;
+  const hiLoScore = clamp(lerp(netHiLo, -5, 5, 15, 90));
+
+  // Binary % scores (more robust than graduated distance)
+  const binScore50 = clamp(lerp(pct50, 30, 80, 25, 90));
+  const binScore200 = clamp(lerp(pct200, 30, 80, 25, 92));
+
+  // Combined: binary counts 45%, graduated distance 20%, A/D 20%, Hi/Lo 15%
+  const score = clamp(
+    binScore50 * 0.22 + binScore200 * 0.23 +
+    avg50 * 0.10 + avg200 * 0.10 +
+    adScore * 0.20 + hiLoScore * 0.15
+  );
+  const indicators = [
+    { name: 'Advancing / Declining', value: `${advancing1d} / ${declining1d}`, signal: advancing1d > declining1d ? 'bullish' : 'bearish' },
+    { name: 'A/D Ratio', value: (adRatio * 100).toFixed(0) + '%', signal: adRatio > 0.6 ? 'bullish' : adRatio > 0.4 ? 'neutral' : 'bearish' },
+    { name: 'New Highs / New Lows', value: `${newHighs} / ${newLows}`, signal: newHighs > newLows ? 'bullish' : newHighs < newLows ? 'bearish' : 'neutral' },
+    { name: '% Sectors Above 20 DMA', value: pct20 + '%', signal: pct20 > 60 ? 'bullish' : pct20 > 40 ? 'neutral' : 'bearish' },
+    { name: '% Sectors Above 50 DMA', value: pct50 + '%', signal: pct50 > 60 ? 'bullish' : pct50 > 40 ? 'neutral' : 'bearish' },
+    { name: '% Sectors Above 200 DMA', value: pct200 + '%', signal: pct200 > 60 ? 'bullish' : pct200 > 40 ? 'neutral' : 'bearish' },
+    { name: 'Sectors Above 50 DMA', value: `${above50}/${count}`, signal: above50 > count / 2 ? 'bullish' : 'bearish' },
+    { name: 'Sectors Above 200 DMA', value: `${above200}/${count}`, signal: above200 > count / 2 ? 'bullish' : 'bearish' },
+  ];
+  return { score, indicators };
+}
+
+function scoreMomentum(allData) {
+  let total = 0;
+  const sectorPerf = [];
+  SECTOR_ETFS.forEach(s => {
+    const d = allData[s.ticker];
+    if (!d) return;
+    total++;
+    const ret = monthReturn(d);
+    const wkRet = weekReturn(d);
+    sectorPerf.push({ name: s.name, ticker: s.ticker, ret, wkRet });
+  });
+  sectorPerf.sort((a, b) => b.ret - a.ret);
+
+  // Average 1M return across sectors
+  const avgRet = total > 0 ? sectorPerf.reduce((a, s) => a + s.ret, 0) / total : 0;
+  const retScore = clamp(lerp(avgRet, -8, 8, 5, 95));
+
+  // Participation breadth: what % of sectors are positive 1M
+  const positive = sectorPerf.filter(s => s.ret > 0).length;
+  const participation = total > 0 ? (positive / total) * 100 : 50;
+  const partScore = clamp(lerp(participation, 20, 90, 15, 90));
+
+  // Weekly momentum: avg 1-week return
+  const avgWkRet = total > 0 ? sectorPerf.reduce((a, s) => a + s.wkRet, 0) / total : 0;
+  const wkScore = clamp(lerp(avgWkRet, -4, 4, 10, 90));
+
+  // RSI: graduated, 50-70 is the sweet spot (trending up)
+  const spxData = allData['^GSPC'];
+  const rsi = spxData ? calcRSI(spxData.closes) : 50;
+  let rsiScore;
+  if (rsi <= 30) rsiScore = lerp(rsi, 10, 30, 10, 35);
+  else if (rsi <= 50) rsiScore = lerp(rsi, 30, 50, 35, 65);
+  else if (rsi <= 70) rsiScore = lerp(rsi, 50, 70, 65, 88); // trending bullish
+  else if (rsi <= 80) rsiScore = lerp(rsi, 70, 80, 88, 72); // mild overbought penalty
+  else rsiScore = lerp(rsi, 80, 95, 72, 50);
+  rsiScore = clamp(rsiScore);
+
+  // SPX MACD proxy: 12 EMA vs 26 EMA
+  let macdSignal = 'neutral';
+  let macdScore = 50;
+  if (spxData && spxData.closes.length > 26) {
+    const ema12 = calcEMA(spxData.closes, 12);
+    const ema26 = calcEMA(spxData.closes, 26);
+    if (ema12 && ema26) {
+      const macdLine = ((ema12 - ema26) / ema26) * 100;
+      macdScore = clamp(lerp(macdLine, -2, 2, 10, 90));
+      macdSignal = macdLine > 0.1 ? 'bullish' : macdLine < -0.1 ? 'bearish' : 'neutral';
+    }
+  }
+
+  // Weighted: avg return 25%, participation 25%, weekly 15%, RSI 20%, MACD 15%
+  const score = clamp(retScore * 0.25 + partScore * 0.25 + wkScore * 0.15 + rsiScore * 0.20 + macdScore * 0.15);
+
+  const leaders = sectorPerf.slice(0, 2).map(s => s.name).join(', ');
+  const laggards = sectorPerf.slice(-2).map(s => s.name).join(', ');
+
+  const indicators = [
+    { name: 'Sector Leaders (1M)', value: leaders, signal: 'bullish' },
+    { name: 'Sector Laggards (1M)', value: laggards, signal: sectorPerf.length && sectorPerf[sectorPerf.length-1].ret < -2 ? 'bearish' : 'neutral' },
+    { name: 'Avg Sector Return (1M)', value: (avgRet >= 0 ? '+' : '') + avgRet.toFixed(1) + '%', signal: avgRet > 1 ? 'bullish' : avgRet > -1 ? 'neutral' : 'bearish' },
+    { name: 'Avg Sector Return (1W)', value: (avgWkRet >= 0 ? '+' : '') + avgWkRet.toFixed(1) + '%', signal: avgWkRet > 0.5 ? 'bullish' : avgWkRet > -0.5 ? 'neutral' : 'bearish' },
+    { name: '% Positive Sectors (1M)', value: Math.round(participation) + '%', signal: participation > 60 ? 'bullish' : participation > 40 ? 'neutral' : 'bearish' },
+    { name: 'SPX RSI(14)', value: rsi.toFixed(1), signal: rsi > 50 && rsi < 70 ? 'bullish' : rsi >= 70 ? 'neutral' : 'bearish' },
+    { name: 'SPX MACD Signal', value: macdSignal === 'bullish' ? 'Bullish' : macdSignal === 'bearish' ? 'Bearish' : 'Neutral', signal: macdSignal },
+  ];
+  return { score, indicators, sectorPerf };
+}
+
+function scoreMacro(allData) {
+  const indicators = [];
+  const scores = [];
+
+  // Dollar (DXY) — weaker/stable dollar = supportive for stocks
+  const dxy = allData['DX-Y.NYB'];
+  if (dxy) {
+    const dxyPrice = lastPrice(dxy);
+    const dxyMoRet = monthReturn(dxy);
+    const dxyWkRet = weekReturn(dxy);
+    const dxyPct200 = pctFromSMA(dxy, 200);
+    // Falling dollar is bullish, but stable is fine too (center at 60)
+    const dxyRetScore = clamp(lerp(dxyMoRet, -5, 5, 90, 25));
+    const dxyTrendScore = clamp(lerp(dxyPct200, -8, 8, 88, 20));
+    const dxyScore = dxyRetScore * 0.5 + dxyTrendScore * 0.5;
+    scores.push({ score: dxyScore, weight: 0.25 });
+    indicators.push(
+      { name: 'DXY (Dollar)', value: dxyPrice.toFixed(2), signal: dxyMoRet < -1 ? 'bullish' : dxyMoRet < 1.5 ? 'neutral' : 'bearish' },
+      { name: 'DXY Monthly Change', value: (dxyMoRet >= 0 ? '+' : '') + dxyMoRet.toFixed(1) + '%', signal: dxyMoRet < -1 ? 'bullish' : dxyMoRet < 1.5 ? 'neutral' : 'bearish' },
+    );
+  }
+
+  // 10Y Yield — moderate and stable yields are fine for equities
+  const tnx = allData['^TNX'];
+  if (tnx) {
+    const yld = lastPrice(tnx);
+    const yldMoChg = monthReturn(tnx);
+    const yldWkChg = weekReturn(tnx);
+    // Level: up to 4.5% is manageable for equities in current era
+    const yldLevelScore = clamp(lerp(yld, 3.0, 5.5, 82, 18));
+    // Direction: stable or falling = OK. Only spiking is bad.
+    const yldDirScore = clamp(lerp(yldMoChg, -8, 12, 82, 20));
+    const yldScore = yldLevelScore * 0.55 + yldDirScore * 0.45;
+    scores.push({ score: yldScore, weight: 0.30 });
+    indicators.push(
+      { name: '10Y Yield', value: yld.toFixed(2) + '%', signal: yld < 4.3 ? 'bullish' : yld < 5.0 ? 'neutral' : 'bearish' },
+      { name: '10Y Weekly Change', value: (yldWkChg >= 0 ? '+' : '') + yldWkChg.toFixed(1) + '%', signal: yldWkChg < -1 ? 'bullish' : yldWkChg < 2 ? 'neutral' : 'bearish' },
+    );
+  }
+
+  // Gold — treat as a mild signal; gold can rise alongside equities
+  // Only a strong surge is a concern (flight to safety)
+  const gold = allData['GC=F'];
+  if (gold) {
+    const goldPrice = lastPrice(gold);
+    const goldMoRet = monthReturn(gold);
+    const goldWkRet = weekReturn(gold);
+    // Gold can rise with equities. Only extreme surges (flight to safety) are bearish
+    const goldScore = clamp(lerp(goldMoRet, -5, 20, 75, 42));
+    scores.push({ score: goldScore, weight: 0.15 });
+    indicators.push(
+      { name: 'Gold', value: '$' + goldPrice.toLocaleString('en-US', {maximumFractionDigits:0}), signal: goldMoRet < 2 ? 'neutral' : goldMoRet < 5 ? 'neutral' : 'bearish' },
+      { name: 'Gold Monthly Change', value: (goldMoRet >= 0 ? '+' : '') + goldMoRet.toFixed(1) + '%', signal: goldMoRet < 2 ? 'bullish' : goldMoRet < 5 ? 'neutral' : 'bearish' },
+    );
+  }
+
+  // Oil — reasonable range scoring for current era
+  const oil = allData['CL=F'];
+  if (oil) {
+    const oilPrice = lastPrice(oil);
+    const oilMoRet = monthReturn(oil);
+    // $60-$100 is normal range, only extreme prices are bad
+    const oilLevelScore = clamp(lerp(oilPrice, 50, 130, 85, 15));
+    const oilDirScore = clamp(lerp(oilMoRet, -10, 20, 80, 25));
+    const oilScore = oilLevelScore * 0.5 + oilDirScore * 0.5;
+    scores.push({ score: oilScore, weight: 0.20 });
+    indicators.push(
+      { name: 'Oil (WTI)', value: '$' + oilPrice.toFixed(2), signal: oilPrice < 80 ? 'bullish' : oilPrice < 100 ? 'neutral' : 'bearish' },
+      { name: 'Oil Monthly Change', value: (oilMoRet >= 0 ? '+' : '') + oilMoRet.toFixed(1) + '%', signal: oilMoRet < 0 ? 'bullish' : oilMoRet < 5 ? 'neutral' : 'bearish' },
+    );
+  }
+
+  // Credit/Risk proxy: TLT (long bonds) direction — rising = risk-off
+  const tlt = allData['TLT'];
+  if (tlt) {
+    const tltMoRet = monthReturn(tlt);
+    // Stable or slightly falling bonds = equities OK
+    const tltScore = clamp(lerp(tltMoRet, -5, 8, 75, 35));
+    scores.push({ score: tltScore, weight: 0.10 });
+    indicators.push({
+      name: 'TLT (Bonds) 1M', value: (tltMoRet >= 0 ? '+' : '') + tltMoRet.toFixed(1) + '%',
+      signal: tltMoRet < 0 ? 'neutral' : tltMoRet < 3 ? 'neutral' : 'bearish'
+    });
+  }
+
+  // Weighted average, default to 55 (slightly bullish bias) if nothing available
+  let score = 55;
+  if (scores.length > 0) {
+    const totalWeight = scores.reduce((a, s) => a + s.weight, 0);
+    score = clamp(scores.reduce((a, s) => a + s.score * (s.weight / totalWeight), 0));
+  }
+  return { score, indicators };
+}
+
+function computeComposite(vol, trend, breadth, momentum, macro) {
+  const raw = vol * 0.20 + trend * 0.25 + breadth * 0.20 + momentum * 0.20 + macro * 0.15;
+  // Consensus bonus: when 4+ pillars agree on direction, boost the signal
+  const scores = [vol, trend, breadth, momentum, macro];
+  const bullish = scores.filter(s => s >= 60).length;
+  const bearish = scores.filter(s => s < 40).length;
+  let bonus = 0;
+  if (bullish >= 4) bonus = lerp(bullish, 4, 5, 5, 10); // +5 to +10
+  if (bearish >= 4) bonus = -lerp(bearish, 4, 5, 5, 10); // -5 to -10
+  return clamp(Math.round(raw + bonus));
+}
+
+function getScoreColor(score) {
+  if (score >= 65) return '#22c55e';
+  if (score >= 40) return '#eab308';
+  return '#ef4444';
+}
+
+function getScoreLabel(score) {
+  if (score >= 65) return 'YES';
+  if (score >= 40) return 'SMALL';
+  return 'NO';
+}
+
+// ============================================================
+// RENDERING
+// ============================================================
+function renderDashboard(allData) {
+  const vol = scoreVolatility(allData);
+  const trend = scoreTrend(allData);
+  const breadth = scoreBreadth(allData);
+  const momentum = scoreMomentum(allData);
+  const macro = scoreMacro(allData);
+  const composite = computeComposite(vol.score, trend.score, breadth.score, momentum.score, macro.score);
+
+  const color = getScoreColor(composite);
+  const label = getScoreLabel(composite);
+
+  // Score circle
+  document.getElementById('scoreLabel').textContent = label;
+  document.getElementById('scoreLabel').style.color = color;
+  document.getElementById('scoreNumber').textContent = composite;
+  const circle = document.getElementById('scoreCircle');
+  circle.style.background = `conic-gradient(${color} 0% ${composite}%, #1a1a2e ${composite}% 100%)`;
+  circle.style.boxShadow = `0 0 40px ${color}33`;
+
+  // Scale marker
+  document.getElementById('scaleMarker').style.left = composite + '%';
+
+  // Pillar bars
+  const pillars = [
+    { name: 'Volatility', score: vol.score },
+    { name: 'Trend', score: trend.score },
+    { name: 'Breadth', score: breadth.score },
+    { name: 'Momentum', score: momentum.score },
+    { name: 'Macro', score: macro.score },
+  ];
+  const pillarEl = document.getElementById('pillarBars');
+  pillarEl.innerHTML = pillars.map(p => {
+    const c = getScoreColor(p.score);
+    return `<div class="pillar-row">
+      <div class="pillar-name">${p.name}</div>
+      <div class="pillar-bar-wrap"><div class="pillar-bar" style="width:${p.score}%;background:${c};"></div></div>
+      <div class="pillar-value" style="color:${c};">${p.score}</div>
+    </div>`;
+  }).join('');
+
+  // Metric cards
+  const spxData = allData['^GSPC'];
+  const vixData = allData['^VIX'];
+  const spxPrice = spxData ? lastPrice(spxData) : 0;
+  const spxChg = spxData ? priceChange(spxData) : 0;
+  const vixPrice = vixData ? lastPrice(vixData) : 0;
+  const vixChg = vixData ? priceChange(vixData) : 0;
+
+  const rsi = spxData ? calcRSI(spxData.closes) : 50;
+  const spx50 = spxData ? calcSMA(spxData.closes, 50) : 0;
+  const spx200 = spxData ? calcSMA(spxData.closes, 200) : 0;
+  const metrics = [
+    { label: 'S&P 500', value: spxPrice.toLocaleString('en-US', {maximumFractionDigits:0}), sub: '50d: ' + (spx50 ? spx50.toLocaleString('en-US',{maximumFractionDigits:0}) : '-') + ' / 200d: ' + (spx200 ? spx200.toLocaleString('en-US',{maximumFractionDigits:0}) : '-'), change: (spxChg >= 0 ? '+' : '') + spxChg.toFixed(2) + '%', dir: spxChg >= 0 ? 'up' : 'down' },
+    { label: 'VIX', value: vixPrice.toFixed(1), sub: 'Volatility Index', change: (vixChg >= 0 ? '+' : '') + vixChg.toFixed(2) + '%', dir: vixChg < 0 ? 'up' : 'down' },
+    { label: 'RSI(14)', value: rsi.toFixed(0), sub: 'SPX Momentum', change: rsi > 70 ? 'Overbought' : rsi > 50 ? 'Bullish' : rsi > 30 ? 'Neutral' : 'Oversold', dir: rsi > 50 && rsi < 70 ? 'up' : rsi >= 70 ? 'neutral' : 'down' },
+    { label: 'Breadth', value: breadth.score, sub: 'Market Health', change: '', dir: breadth.score > 65 ? 'up' : breadth.score > 40 ? 'neutral' : 'down' },
+    { label: '10Y Yield', value: (allData['^TNX'] ? lastPrice(allData['^TNX']).toFixed(2) : '-') + '%', sub: 'Treasury Rate', change: '', dir: 'neutral' },
+    { label: 'DXY', value: allData['DX-Y.NYB'] ? lastPrice(allData['DX-Y.NYB']).toFixed(1) : '-', sub: 'US Dollar Index', change: '', dir: 'neutral' },
+  ];
+  const metricEl = document.getElementById('metricCards');
+  metricEl.innerHTML = metrics.map(m => {
+    const arrow = m.dir === 'up' ? '&#9650;' : m.dir === 'down' ? '&#9660;' : '';
+    return `<div class="metric-card">
+      <div class="metric-card-label">${m.label}</div>
+      <div class="metric-card-value">${m.value}</div>
+      <div class="metric-card-sub">${m.sub}</div>
+      <div class="metric-card-change ${m.dir}">${arrow} ${m.change}</div>
+    </div>`;
+  }).join('');
+
+  // Sector heatmap
+  const sectorPerf = momentum.sectorPerf || [];
+  const heatmapEl = document.getElementById('heatmapBar');
+  const legendEl = document.getElementById('heatmapLegend');
+  if (sectorPerf.length) {
+    const totalWidth = sectorPerf.length;
+    heatmapEl.innerHTML = sectorPerf.map(s => {
+      const pct = (100 / totalWidth).toFixed(1);
+      let bg;
+      if (s.ret > 3) bg = '#16a34a';
+      else if (s.ret > 1.5) bg = '#22c55e';
+      else if (s.ret > 0) bg = '#84cc16';
+      else if (s.ret > -1.5) bg = '#eab308';
+      else if (s.ret > -3) bg = '#f97316';
+      else bg = '#ef4444';
+      return `<div class="heatmap-segment" style="width:${pct}%;background:${bg};" title="${s.name}: ${s.ret.toFixed(1)}%">${s.ticker || s.name.slice(0,4)}</div>`;
+    }).join('');
+    legendEl.innerHTML = sectorPerf.map(s => {
+      const c = s.ret >= 0 ? '#22c55e' : '#ef4444';
+      return `<div class="legend-item"><div class="legend-dot" style="background:${c};"></div>${s.name} ${s.ret >= 0 ? '+' : ''}${s.ret.toFixed(1)}%</div>`;
+    }).join('');
+  }
+
+  // Detail panels
+  const panels = [
+    { title: 'Volatility', score: vol.score, indicators: vol.indicators },
+    { title: 'Trend', score: trend.score, indicators: trend.indicators },
+    { title: 'Breadth', score: breadth.score, indicators: breadth.indicators },
+    { title: 'Momentum', score: momentum.score, indicators: momentum.indicators },
+    { title: 'Macro', score: macro.score, indicators: macro.indicators },
+  ];
+  const detailEl = document.getElementById('detailPanels');
+  detailEl.innerHTML = panels.map(p => {
+    const sc = getScoreColor(p.score);
+    const rows = p.indicators.map(i => {
+      const sigClass = i.signal === 'bullish' ? 'signal-bullish' : i.signal === 'bearish' ? 'signal-bearish' : 'signal-neutral';
+      return `<div class="indicator-row">
+        <div class="indicator-name">${i.name}</div>
+        <div class="indicator-value">${i.value}</div>
+        <div class="indicator-signal ${sigClass}">${i.signal}</div>
+      </div>`;
+    }).join('');
+    return `<div class="detail-panel">
+      <div class="detail-panel-header">
+        <div class="detail-panel-title">${p.title}</div>
+        <div class="detail-panel-score" style="color:${sc};">${p.score}</div>
+      </div>${rows}</div>`;
+  }).join('');
+
+  // Watchlist
+  const wlEl = document.getElementById('watchlist');
+  wlEl.innerHTML = WATCHLIST_TICKERS.map(w => {
+    const d = allData[w.ticker];
+    const price = d ? lastPrice(d) : 0;
+    const chg = d ? priceChange(d) : 0;
+    const dir = chg >= 0 ? 'up' : 'down';
+    return `<div class="watchlist-row">
+      <div class="watchlist-ticker">${w.ticker}</div>
+      <div class="watchlist-name">${w.name}</div>
+      <div class="watchlist-price">$${price.toFixed(2)}</div>
+      <div class="watchlist-change ${dir}">${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%</div>
+    </div>`;
+  }).join('');
+
+  // Vix-specific data for watchlist - add VIX row
+  if (vixData) {
+    const vDir = vixChg <= 0 ? 'up' : 'down';
+    wlEl.innerHTML = `<div class="watchlist-row">
+      <div class="watchlist-ticker">VIX</div>
+      <div class="watchlist-name">Volatility Index</div>
+      <div class="watchlist-price">${vixPrice.toFixed(2)}</div>
+      <div class="watchlist-change ${vDir}">${vixChg >= 0 ? '+' : ''}${vixChg.toFixed(2)}%</div>
+    </div>` + wlEl.innerHTML;
+  }
+
+  // Key takeaways (auto-generated)
+  const takeaways = [];
+  if (trend.score >= 70) takeaways.push({ text: 'Major indices above key moving averages', color: '#22c55e' });
+  else if (trend.score < 40) takeaways.push({ text: 'Indices below key moving averages — caution', color: '#ef4444' });
+  if (vol.vix < 16) takeaways.push({ text: `VIX at ${vol.vix.toFixed(1)} — low volatility, favorable for longs`, color: '#22c55e' });
+  else if (vol.vix > 25) takeaways.push({ text: `VIX elevated at ${vol.vix.toFixed(1)} — heightened risk`, color: '#ef4444' });
+  else takeaways.push({ text: `VIX at ${vol.vix.toFixed(1)} — moderate volatility`, color: '#eab308' });
+  if (breadth.score >= 70) takeaways.push({ text: 'Broad market participation — healthy breadth', color: '#22c55e' });
+  else if (breadth.score < 40) takeaways.push({ text: 'Narrow leadership — breadth deteriorating', color: '#ef4444' });
+  if (sectorPerf.length) {
+    const top = sectorPerf[0];
+    const bot = sectorPerf[sectorPerf.length - 1];
+    takeaways.push({ text: `Leading sector: ${top.name} (${top.ret >= 0 ? '+' : ''}${top.ret.toFixed(1)}%)`, color: '#22c55e' });
+    takeaways.push({ text: `Lagging sector: ${bot.name} (${bot.ret >= 0 ? '+' : ''}${bot.ret.toFixed(1)}%)`, color: bot.ret < 0 ? '#ef4444' : '#eab308' });
+  }
+  if (composite >= 65) takeaways.push({ text: `Composite score ${composite} — conditions favor trading`, color: '#22c55e' });
+  else if (composite >= 40) takeaways.push({ text: `Composite score ${composite} — trade with reduced size`, color: '#eab308' });
+  else takeaways.push({ text: `Composite score ${composite} — stay out or hedge`, color: '#ef4444' });
+
+  document.getElementById('takeaways').innerHTML = takeaways.map(t =>
+    `<div class="takeaway-item"><div class="takeaway-bullet" style="background:${t.color};"></div><span>${t.text}</span></div>`
+  ).join('');
+}
+
+// ============================================================
+// CACHE
+// ============================================================
+function getCachedData() {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const cached = JSON.parse(raw);
+    if (Date.now() - cached.timestamp > CACHE_DURATION_MS) return null;
+    return cached;
+  } catch { return null; }
+}
+
+function setCachedData(allData) {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ timestamp: Date.now(), data: allData }));
+  } catch (e) { console.warn('Cache save failed:', e); }
+}
+
+// ============================================================
+// MAIN
+// ============================================================
+async function main() {
+  const overlay = document.getElementById('loadingOverlay');
+  const loadingText = document.getElementById('loadingText');
+  const statusBadge = document.getElementById('statusBadge');
+
+  document.getElementById('current-date').textContent = new Date().toLocaleDateString('en-US', {
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+  });
+
+  // Check cache
+  const cached = getCachedData();
+  if (cached) {
+    overlay.classList.add('hidden');
+    statusBadge.textContent = 'Cached (' + new Date(cached.timestamp).toLocaleTimeString() + ')';
+    statusBadge.className = 'header-status status-cached';
+    renderDashboard(cached.data);
+    return;
+  }
+
+  try {
+    const allData = await fetchAllData(msg => { loadingText.textContent = msg; });
+    const tickerCount = Object.keys(allData).length;
+    console.log('Fetched tickers:', tickerCount, Object.keys(allData));
+    setCachedData(allData);
+    overlay.classList.add('hidden');
+    statusBadge.textContent = 'Live — ' + new Date().toLocaleTimeString() + ' (' + tickerCount + ' tickers)';
+    statusBadge.className = 'header-status status-live';
+    renderDashboard(allData);
+  } catch (err) {
+    console.error('Failed to fetch data:', err);
+    overlay.classList.add('hidden');
+    statusBadge.textContent = 'Error: ' + err.message;
+    statusBadge.className = 'header-status status-error';
+    document.getElementById('scoreLabel').textContent = 'ERR';
+    document.getElementById('scoreLabel').style.color = '#ef4444';
+    document.getElementById('scoreNumber').textContent = '--';
+  }
+}
+
+async function forceRefresh() {
+  localStorage.removeItem(CACHE_KEY);
+  document.getElementById('loadingOverlay').classList.remove('hidden');
+  document.getElementById('statusBadge').textContent = 'Refreshing...';
+  document.getElementById('statusBadge').className = 'header-status status-loading';
+  await main();
+}
+
+main();
+</script>
+</body>
+</html>
